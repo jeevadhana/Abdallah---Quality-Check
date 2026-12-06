@@ -199,7 +199,7 @@ function validate(text,fileName){
  // Each vehicle must have an explicit numbered Vehicle record and its own model year.
  const vehicles=extractVehicles(text);
  const moneyNear=(block,label)=>{const re=new RegExp(label+'(?:\\s+coverage)?\\s*(?:deductible)?[\\s\\S]{0,100}?(?:\\$\\s*)?([\\d,]+(?:\\.\\d{1,2})?)','i');const m=block.match(re);return m?Number(m[1].replace(/,/g,'')):null;};
- if(!vehicles.length)addWarn('Could not reliably identify numbered vehicle records. Comprehensive and Collision were not auto-judged; verify each vehicle manually.');
+ if(!vehicles.length)addFlag('Vehicle records not found in PDF; Comprehensive and Collision checks could not be completed.');
  vehicles.forEach(v=>{
    const n=v.number;
    const compPresent=/comprehensive/i.test(v.body),collPresent=/collision/i.test(v.body);
@@ -264,7 +264,7 @@ function renderQcCards(r){
   {title:'VEHICLE DEDUCTIBLES',match:m=>/vehicle|comprehensive|collision|roadside/i.test(m)},
   {title:'MANDATORY DISCOUNTS',match:m=>/discount|Accident free|Autopay|Good payer|Home or Condo|Paperless|Signal|Welcome/i.test(m)}
  ];
- return '<div class="qc-grid">'+groups.map(g=>{const items=all.filter(x=>g.match(x.message));return `<section class="qc-card"><h4>${g.title}</h4>${items.length?items.map(x=>{const clean=x.message.replace(/^(?:Required coverage missing: |Required discount missing: )/,'');const value=x.severity==='pass'?(clean.match(/:\s*(.*?)(?:\.|$)/)?.[1]||'Included'):x.severity==='flag'?'Not met':'Review';return `<div class="qc-item"><span class="qc-mark ${x.severity}">${x.severity==='pass'?'✓':x.severity==='flag'?'✕':'⚠'}</span><span class="qc-label">${escapeHtml(clean.replace(/\.$/,''))}</span><span class="qc-value ${x.severity}">${escapeHtml(value)}</span><span class="qc-expected">${x.severity==='pass'?'Requirement satisfied':escapeHtml(x.message)}</span></div>`}).join(''):'<div class="qc-label">No checks in this category.</div>'}</section>`}).join('')+'</div>';
+ return '<div class="qc-grid">'+groups.map(g=>{const items=all.filter(x=>g.match(x.message));return `<section class="qc-card"><h4>${g.title}</h4>${items.length?items.map(x=>{const clean=x.message.replace(/^(?:Required coverage missing: |Required discount missing: )/,'');const value=x.severity==='pass'?'PASS':'NOT FOUND';return `<div class="qc-item"><span class="qc-mark ${x.severity}">${x.severity==='pass'?'✓':'✕'}</span><span class="qc-label">${escapeHtml(clean.replace(/\.$/,''))}</span><span class="qc-value ${x.severity}">${escapeHtml(value)}</span><span class="qc-expected">${x.severity==='pass'?'PASS':`NOT FOUND: ${escapeHtml(x.message)}`}</span></div>`}).join(''):'<div class="qc-label">No checks in this category.</div>'}</section>`}).join('')+'</div>';
 }
 function render(){
  $('totalCount').textContent=records.length;
