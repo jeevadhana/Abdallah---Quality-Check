@@ -47,7 +47,7 @@ input[type=file]{display:none}
 <section class="upload" id="dropZone">
   <div>
     <h2>Drop Quote PDFs Here</h2>
-    <p>Auto · Home · Bundles · Multiple PDFs</p>
+    <p>Auto Quotes · Multiple PDFs</p>
     <label class="btn primary" for="fileInput">Select PDF Files</label>
     <input id="fileInput" type="file" accept="application/pdf,.pdf" multiple>
     <div id="uploadHint" style="color:#71819d;font-size:12px;margin-top:13px">PDFs are processed locally in your browser.</div>
@@ -106,8 +106,7 @@ const REQUIRED_DISCOUNTS=['Accident free','Autopay','Good payer','Home or Condo'
 const REQUIRED_COVERAGES=[
   {label:'Bodily injury liability',test:t=>/bodily\s+injury(?:\s+liability)?/i.test(t)},
   {label:'Property damage',test:t=>/property\s+damage/i.test(t)},
-  {label:'UM/UIM - bodily injury',test:t=>/(?:UM\s*\/?\s*UIM|uninsured.{0,20}underinsured).{0,70}bodily\s+injury|bodily\s+injury.{0,70}(?:UM\s*\/?\s*UIM)/i.test(t)},
-  {label:'Personal Injury Protection Medical',test:t=>/personal\s+injury.{0,50}protection\s+medical|personal\s+injury\s+protection\s+medical|PIP\s+medical/i.test(t)}
+  {label:'UM/UIM - bodily injury',test:t=>/(?:UM\s*\/?\s*UIM|uninsured.{0,35}underinsured).{0,100}bodily\s+injury|bodily\s+injury.{0,100}(?:UM\s*\/?\s*UIM)/i.test(t)}
 ];
 function tidy(s){return String(s??'').replace(/\s+/g,' ').trim()}
 function norm(s){return tidy(s).toLowerCase().replace(/[^a-z0-9]/g,'')}
@@ -132,9 +131,9 @@ function dateText(d){return d?`${String(d.month).padStart(2,'0')}/${String(d.day
 function sameDate(a,b){return !!a&&!!b&&a.year===b.year&&a.month===b.month&&a.day===b.day}
 function addResult(list,severity,message){list.push({severity,message})}
 function sectionAfter(text,heading,nextHeadings){
- const i=text.search(new RegExp(heading,'i')); if(i<0)return '';
- let part=text.slice(i);
- if(nextHeadings){const re=new RegExp(nextHeadings,'i');const m=re.exec(part.slice(heading.length));if(m)part=part.slice(0,heading.length+m.index);}
+ const headRe=new RegExp(heading,'i'), hit=headRe.exec(text); if(!hit)return '';
+ let part=text.slice(hit.index);
+ if(nextHeadings){const re=new RegExp(nextHeadings,'i');const m=re.exec(part.slice(hit[0].length));if(m)part=part.slice(0,hit[0].length+m.index);}
  return part;
 }
 function extractCustomer(text,fileName){
@@ -160,61 +159,52 @@ function validate(text,fileName){
  const quote=(text.match(/Quote\s*(?:number|#)\s*[:#]?\s*([A-Z0-9-]+)/i)||[])[1]||'';
  const target=localDatePlus7();
  const addPass=m=>passed.push(m), addFlag=m=>addResult(flags,'flag',m), addWarn=m=>addResult(warnings,'warning',m);
- const effectiveDates=[...text.matchAll(/(?:Auto|Home)?\s*effective\s*date\s*[:\-]?\s*(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2},?\s+\d{4})/ig)];
- const allEffective=effectiveDates.map(m=>({label:/home/i.test(m[0].split(m[1])[0])?'Home':'Auto',date:parseDate(m[1])}));
- if(!allEffective.length){const block=(text.match(/Effective\s+dates?\s*[:\n\r]+([^\n\r]+)/i)||[])[1];const d=parseDate(block);if(d)allEffective.push({label:type==='Home'?'Home':'Auto',date:d});}
- const requiredLabels=type==='Auto + Home'?['Auto','Home']:[type==='Home'?'Home':'Auto'];
- for(const label of requiredLabels){
-   const item=allEffective.find(x=>x.label===label&&x.date)||allEffective.find(x=>x.date);
-   if(item?.date){if(sameDate(item.date,target))addPass(`${label} effective date: ${dateText(item.date)} (today + 7 days).`);else addFlag(`${label} effective date must be ${dateText(target)} (processing date + 7 days); found ${dateText(item.date)}.`);}
-   else addFlag(`${label} effective date not found; expected ${dateText(target)} (processing date + 7 days).`);
- }
- if(type==='Auto'||type==='Auto + Home'){
-   for(const c of REQUIRED_COVERAGES){if(c.test(text))addPass(`${c.label}: found.`);else addFlag(`Required coverage missing: ${c.label}.`);}
-   // Split the vehicle schedule into individual vehicle blocks so physical-damage checks
-   // are tied to each 2023-or-newer vehicle rather than satisfied elsewhere in the PDF.
-   const vehicleHeading=/\b(19\d{2}|20\d{2})\s+([A-Z][A-Z0-9][^\n\r]{0,110})/gi;
-   const headings=[...text.matchAll(vehicleHeading)];
-   const vehicleBlocks=headings.map((m,i)=>({year:+m[1],name:tidy(m[0]),body:text.slice(m.index,headings[i+1]?.index??text.length)})).filter(v=>v.year>=1980&&v.year<=2100);
-   const newer=vehicleBlocks.filter(v=>v.year>=2023);
-   if(newer.length){
-     for(const v of newer){
-       const comp=/comprehensive/i.test(v.body),coll=/collision/i.test(v.body);
-       const compDed=moneyMatch(v.body,'comprehensive(?:\s+coverage)?\s*(?:deductible)?');
-       const collDed=moneyMatch(v.body,'collision(?:\s+coverage)?\s*(?:deductible)?');
-       if(comp&&compDed){const n=Number(compDed.replace(/[$,]/g,''));if(n===1000)addPass(`${v.year} ${v.name}: Comprehensive deductible $1,000 found.`);else addFlag(`${v.year} ${v.name}: Comprehensive deductible must be $1,000; found ${compDed}.`);}
-       else addFlag(`${v.year} ${v.name}: Comprehensive coverage/deductible value not found; required $1,000.`);
-       if(coll&&collDed){const n=Number(collDed.replace(/[$,]/g,''));if(n===1000)addPass(`${v.year} ${v.name}: Collision deductible $1,000 found.`);else addFlag(`${v.year} ${v.name}: Collision deductible must be $1,000; found ${collDed}.`);}
-       else addFlag(`${v.year} ${v.name}: Collision coverage/deductible value not found; required $1,000.`);
-     }
-   } else if(vehicleBlocks.length){addPass(`No 2023-or-newer vehicle found; Comprehensive/Collision deductible rule not triggered.`);}
-   else addWarn('Could not identify vehicle years; vehicle-specific Comprehensive and Collision checks need manual review.');
-   const road=[...text.matchAll(/roadside\s+assistance/ig)];
-   let roadsideIncluded=false;
-   for(const m of road){const nearby=text.slice(m.index,m.index+150);if(/included|yes|selected|covered|\$\s*[\d,.]+/i.test(nearby))roadsideIncluded=true;}
-   if(roadsideIncluded)addFlag('Roadside Assistance must not be included; it appears selected.');
-   else addPass(road.length?'Roadside Assistance: not shown as included/selected.':'Roadside Assistance: not listed.');
- }
- if(type==='Home'||type==='Auto + Home'){
-   const homeRules=[
-     {label:'All perils deductible',pattern:/all\s+perils\s+deductible[\s\S]{0,90}?\$?\s*([\d,]+)/i,expected:2500,display:'$2,500'},
-     {label:'Split Wind and Hail',pattern:/split\s+wind\s+and\s+hail[\s\S]{0,90}?(\d+(?:\.\d+)?\s*%)/i,expected:'1%',display:'1%'},
-     {label:'Personal Liability',pattern:/personal\s+liability[\s\S]{0,90}?\$?\s*([\d,]+)/i,expected:500000,display:'$500,000'},
-     {label:'Guest Medical',pattern:/guest\s+medical[\s\S]{0,90}?\$?\s*([\d,]+)/i,expected:5000,display:'$5,000'}
-   ];
-   for(const r of homeRules){const m=text.match(r.pattern);if(!m){addFlag(`${r.label}: not found; required ${r.display}.`);continue;}const found=tidy(m[1]);const actual=r.label==='Split Wind and Hail'?found.replace(/\s/g,'').toUpperCase():Number(found.replace(/,/g,''));const expected=r.label==='Split Wind and Hail'?'1%':r.expected;if(actual===expected)addPass(`${r.label}: ${r.display}.`);else addFlag(`${r.label} must be ${r.display}; found ${found}.`);}
- }
- // These discounts are mandatory on every PDF, including Auto-only and Home-only files.
+ // Only the Auto effective date is checked. Home policy requirements are intentionally excluded.
+ const autoDate=[...text.matchAll(/(?:Auto\s*)?effective\s*date\s*[:\-]?\s*(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2},?\s+\d{4})/ig)];
+ const eff=autoDate.map(m=>parseDate(m[1])).find(Boolean)||parseDate((text.match(/Effective\s+dates?\s*[:\n\r]+([^\n\r]+)/i)||[])[1]||'');
+ if(eff){if(sameDate(eff,target))addPass(`Auto effective date: ${dateText(eff)} (processing date + 7 days).`);else addFlag(`Auto effective date must be ${dateText(target)} (processing date + 7 days); found ${dateText(eff)}.`);}
+ else addFlag(`Auto effective date not found; expected ${dateText(target)} (processing date + 7 days).`);
+ // Required Auto liability coverages are checked on every PDF as specified.
+ for(const c of REQUIRED_COVERAGES){if(c.test(text))addPass(`${c.label}: found.`);else addFlag(`Required coverage missing: ${c.label}.`);}
+ // Exact PIP medical option/limit is mandatory on every PDF.
+ const pip=/personal\s+injury\s+protection\s+medical[\s\S]{0,220}?opt\.?\s*5\s*[:\-]?\s*\$?\s*50,?000\s*\(\s*medicaid\s*\)\s*\/\s*\$?\s*0/i;
+ if(pip.test(text))addPass('Personal Injury Protection Medical: Opt. 5 $50,000 (Medicaid)/$0 found.');
+ else addFlag('Personal Injury Protection Medical must be Opt. 5: $50,000 (Medicaid)/$0; missing or incorrect.');
+ // Every listed discount must exist and its own nearby status must say Included.
  const discountSection=sectionAfter(text,'Discounts\\s*\\/\\s*Preferences','(?:Page\\s+\\d+\\s+of\\s+\\d+|Quote\\s*#|Prepared\\s+on)');
  if(!discountSection)addFlag('Discounts/Preferences section not found.');
  for(const discount of REQUIRED_DISCOUNTS){
    const re=new RegExp(discount==='Signal'?'Signal(?:\\s*®)?':discount.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\$&'),'i');
    const match=re.exec(discountSection);
-   if(!match)addFlag(`Required discount missing: ${discount}.`);
-   else {const nearby=discountSection.slice(match.index,match.index+150).split(/\n/)[0];if(/included/i.test(nearby)||/included/i.test(discountSection.slice(match.index,match.index+70)))addPass(`${discount}: listed with Included status.`);else addFlag(`${discount}: present but Included status not found.`);}
+   if(!match){addFlag(`Required discount missing: ${discount}.`);continue;}
+   const nearby=discountSection.slice(match.index,match.index+180).split(/\n/)[0];
+   if(/included/i.test(nearby)||/included/i.test(discountSection.slice(match.index,match.index+90)))addPass(`${discount}: Included.`);
+   else addFlag(`${discount}: present but not marked Included.`);
  }
- const vehicles=vehicleLines(text);
- const vehicleCount=Math.max(vehicles.length,(text.match(/\bVehicle\s+\d+\b/gi)||[]).length,(text.match(/\b\d{4}\s+[A-Z][A-Z0-9-]{2,}/g)||[]).length);
+ // Build vehicle-specific text blocks. Each vehicle is checked independently.
+ const vehicleHeading=/\b((?:19|20)\d{2})\s+([A-Z][A-Z0-9][^\n\r]{0,110})/gi;
+ const headings=[...text.matchAll(vehicleHeading)];
+ const vehicles=headings.map((m,i)=>({year:+m[1],name:tidy(m[0]),body:text.slice(m.index,headings[i+1]?.index??text.length)})).filter(v=>v.year>=1980&&v.year<=2100);
+ const moneyNear=(block,label)=>{const re=new RegExp(label+'(?:\\s+coverage)?\\s*(?:deductible)?[\\s\\S]{0,100}?(?:\\$\\s*)?([\\d,]+(?:\\.\\d{1,2})?)','i');const m=block.match(re);return m?Number(m[1].replace(/,/g,'')):null;};
+ if(!vehicles.length)addWarn('Could not identify vehicle years; verify Comprehensive and Collision for each vehicle manually.');
+ vehicles.forEach((v,i)=>{
+   const n=i+1;
+   // Presence is always checked. Pre-2023 vehicles must have neither coverage; 2023+ must have each at $1,000.
+   const compPresent=/comprehensive/i.test(v.body),collPresent=/collision/i.test(v.body);
+   const comp=moneyNear(v.body,'comprehensive'),coll=moneyNear(v.body,'collision');
+   if(v.year>=2023){
+     if(compPresent&&comp===1000)addPass(`Vehicle ${n} (${v.year}) Comprehensive: $1,000.`);else addFlag(`Vehicle ${n} (${v.year}) Comprehensive must be present with $1,000; ${!compPresent?'not present':comp===null?'deductible value not found':`found $${comp.toLocaleString('en-US')}`}.`);
+     if(collPresent&&coll===1000)addPass(`Vehicle ${n} (${v.year}) Collision: $1,000.`);else addFlag(`Vehicle ${n} (${v.year}) Collision must be present with $1,000; ${!collPresent?'not present':coll===null?'deductible value not found':`found $${coll.toLocaleString('en-US')}`}.`);
+   }else{
+     if(compPresent)addFlag(`Vehicle ${n} (${v.year}) Comprehensive must NOT be included.`);else addPass(`Vehicle ${n} (${v.year}) Comprehensive: correctly not included.`);
+     if(collPresent)addFlag(`Vehicle ${n} (${v.year}) Collision must NOT be included.`);else addPass(`Vehicle ${n} (${v.year}) Collision: correctly not included.`);
+   }
+ });
+ // Roadside assistance must not be included.
+ const road=[...text.matchAll(/roadside\s+assistance/ig)];let roadIncluded=false;
+ for(const m of road){const nearby=text.slice(m.index,m.index+150);if(/included|yes|selected|covered/i.test(nearby)){roadIncluded=true;break;}}
+ if(roadIncluded)addFlag('Roadside Assistance must NOT be included.');else addPass('Roadside Assistance: not included.');
+ const vehicleCount=vehicles.length;
  const status=flags.length?'flagged':warnings.length?'warnings':'passed';
  return {id:nextId++,customer,filename:fileName,type,vehicleCount,quote,status,flags,warnings,passed,allText:text};
 }
@@ -258,9 +248,9 @@ function renderQcCards(r){
  const all=[...r.passed.map(message=>({message,severity:'pass'})),...r.flags.map(x=>({message:x.message,severity:'flag'})),...r.warnings.map(x=>({message:x.message,severity:'warning'}))];
  const groups=[
   {title:'DATE',match:m=>/effective date/i.test(m)},
-  {title:'VEHICLE COVERAGE',match:m=>/vehicle|comprehensive|collision|roadside|bodily injury|property damage|UM\/UIM|personal injury protection/i.test(m)},
-  {title:'AUTO DISCOUNTS',match:m=>/discount|Accident free|Autopay|Good payer|Home or Condo|Paperless|Signal|Welcome/i.test(m)},
-  {title:'HOME QC',match:m=>/perils deductible|wind and hail|personal liability|guest medical/i.test(m)}
+  {title:'REQUIRED COVERAGES & PIP',match:m=>/bodily injury|property damage|UM\/UIM|Personal Injury Protection/i.test(m)},
+  {title:'VEHICLE DEDUCTIBLES',match:m=>/vehicle|comprehensive|collision|roadside/i.test(m)},
+  {title:'MANDATORY DISCOUNTS',match:m=>/discount|Accident free|Autopay|Good payer|Home or Condo|Paperless|Signal|Welcome/i.test(m)}
  ];
  return '<div class="qc-grid">'+groups.map(g=>{const items=all.filter(x=>g.match(x.message));return `<section class="qc-card"><h4>${g.title}</h4>${items.length?items.map(x=>{const clean=x.message.replace(/^(?:Required coverage missing: |Required discount missing: )/,'');const value=x.severity==='pass'?(clean.match(/:\s*(.*?)(?:\.|$)/)?.[1]||'Included'):x.severity==='flag'?'Not met':'Review';return `<div class="qc-item"><span class="qc-mark ${x.severity}">${x.severity==='pass'?'✓':x.severity==='flag'?'✕':'⚠'}</span><span class="qc-label">${escapeHtml(clean.replace(/\.$/,''))}</span><span class="qc-value ${x.severity}">${escapeHtml(value)}</span><span class="qc-expected">${x.severity==='pass'?'Requirement satisfied':escapeHtml(x.message)}</span></div>`}).join(''):'<div class="qc-label">No checks in this category.</div>'}</section>`}).join('')+'</div>';
 }
