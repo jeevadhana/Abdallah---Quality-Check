@@ -149,26 +149,32 @@ function classify(text,fileName){
  const home=/home|homeowners|dwelling|property coverage/.test(t);
  return auto&&home?'Auto + Home':auto?'Auto':home?'Home':'Unknown';
 }
+function formatVehicleName(raw){
+ const acronyms=new Set(['PT','WGN','SUV','AWD','4WD','4X4','GT','SRT','SE','LE','LX','EX','XLT','VIN']);
+ return String(raw||'').trim().split(/\s+/).map((word,index)=>{
+   const clean=word.replace(/[^A-Za-z0-9&'./-]/g,'');
+   if(!clean)return word;
+   const upper=clean.toUpperCase();
+   if(acronyms.has(upper))return upper;
+   return clean.charAt(0).toUpperCase()+clean.slice(1).toLowerCase();
+ }).join(' ');
+}
 function extractVehicles(text){
- // Only explicit numbered Vehicle labels count. Do not treat arbitrary years
- // in policy dates or other text as separate vehicles.
- const marker=/\bvehicle\s*(?:#|no\.?\s*)?(\d+)\b/gi;
- const hits=[...text.matchAll(marker)], vehicles=[];
- for(let i=0;i<hits.length;i++){
-   const hit=hits[i], number=Number(hit[1]);
-   if(!Number.isInteger(number)||number<1||number>30)continue;
-   const start=hit.index, next=hits.slice(i+1).find(h=>Number(h[1])!==number);
-   const end=Math.min(next?.index??text.length,start+2200);
-   const body=text.slice(start,end);
-   const yearMatch=body.match(/\b(19\d{2}|20\d{2})\b/);
-   if(!yearMatch)continue;
-   const year=Number(yearMatch[1]);
-   if(year<1980||year>2100)continue;
-   const existing=vehicles.find(v=>v.number===number);
-   if(existing)existing.body+='\n'+body;
-   else vehicles.push({number,year,body});
- }
- return vehicles.sort((a,b)=>a.number-b.number);
+ // Farmers quote details identify each vehicle with a model year, make/model,
+ // and VIN marker. Search the full extracted PDF text because PDF.js may place
+ // the blue "Vehicles" section heading and the vehicle heading on one line.
+ const source=String(text||'');
+ const heading=/\b((?:19|20)\d{2})\s+([A-Z][A-Z0-9&'./-]*(?:\s+[A-Z0-9][A-Z0-9&'()./-]*){1,8})\s*\(\s*VIN\b/gi;
+ const matches=[...source.matchAll(heading)];
+ return matches.map((m,index)=>{
+   const year=Number(m[1]);
+   const rawName=m[2].replace(/\s+/g,' ').trim();
+   const bodyStart=m.index+m[0].length;
+   let bodyEnd=index+1<matches.length?matches[index+1].index:source.length;
+   const nextDriver=source.slice(bodyStart,bodyEnd).search(/\bDrivers?\b/i);
+   if(nextDriver>=0)bodyEnd=bodyStart+nextDriver;
+   return {number:index+1,year,name:formatVehicleName(rawName),body:source.slice(bodyStart,bodyEnd)};
+ }).filter(v=>v.year>=1980&&v.year<=2100&&v.name);
 }
 
 function validate(text,fileName){
@@ -196,20 +202,21 @@ function validate(text,fileName){
    if(re.test(text))addPass(`${discount}: found in PDF.`);
    else addFlag(`Required discount missing: ${discount}.`);
  }
- // Each vehicle must have an explicit numbered Vehicle record and its own model year.
+ // Read actual year/make/model headings from the Farmers Auto Vehicles section.
  const vehicles=extractVehicles(text);
  const moneyNear=(block,label)=>{const re=new RegExp(label+'(?:\\s+coverage)?\\s*(?:deductible)?[\\s\\S]{0,100}?(?:\\$\\s*)?([\\d,]+(?:\\.\\d{1,2})?)','i');const m=block.match(re);return m?Number(m[1].replace(/,/g,'')):null;};
  if(!vehicles.length)addFlag('Vehicle records not found in PDF; Comprehensive and Collision checks could not be completed.');
  vehicles.forEach(v=>{
    const n=v.number;
+   const vehicleLabel=`Vehicle ${n} — ${v.year} ${v.name}`;
    const compPresent=/comprehensive/i.test(v.body),collPresent=/collision/i.test(v.body);
    const comp=moneyNear(v.body,'comprehensive'),coll=moneyNear(v.body,'collision');
    if(v.year>=2023){
-     if(compPresent&&comp===1000)addPass(`Vehicle ${n} (${v.year}) Comprehensive: $1,000.`);else addFlag(`Vehicle ${n} (${v.year}) Comprehensive must be present with $1,000; ${!compPresent?'not present':comp===null?'deductible value not found':`found $${comp.toLocaleString('en-US')}`}.`);
-     if(collPresent&&coll===1000)addPass(`Vehicle ${n} (${v.year}) Collision: $1,000.`);else addFlag(`Vehicle ${n} (${v.year}) Collision must be present with $1,000; ${!collPresent?'not present':coll===null?'deductible value not found':`found $${coll.toLocaleString('en-US')}`}.`);
+     if(compPresent&&comp===1000)addPass(`${vehicleLabel} — Comprehensive: $1,000.`);else addFlag(`${vehicleLabel} — Comprehensive must be present with $1,000; ${!compPresent?'not present':comp===null?'deductible value not found':`found $${comp.toLocaleString('en-US')}`}.`);
+     if(collPresent&&coll===1000)addPass(`${vehicleLabel} — Collision: $1,000.`);else addFlag(`${vehicleLabel} — Collision must be present with $1,000; ${!collPresent?'not present':coll===null?'deductible value not found':`found $${coll.toLocaleString('en-US')}`}.`);
    }else{
-     if(compPresent)addFlag(`Vehicle ${n} (${v.year}) Comprehensive must NOT be included.`);else addPass(`Vehicle ${n} (${v.year}) Comprehensive: correctly not included.`);
-     if(collPresent)addFlag(`Vehicle ${n} (${v.year}) Collision must NOT be included.`);else addPass(`Vehicle ${n} (${v.year}) Collision: correctly not included.`);
+     if(compPresent)addFlag(`${vehicleLabel} — Comprehensive must NOT be included.`);else addPass(`${vehicleLabel} — Comprehensive: correctly not included.`);
+     if(collPresent)addFlag(`${vehicleLabel} — Collision must NOT be included.`);else addPass(`${vehicleLabel} — Collision: correctly not included.`);
    }
  });
  // Roadside assistance must not be included.
