@@ -28,6 +28,8 @@ input[type=file]{display:none}
 .result{border-bottom:1px solid #293449}.result-row{padding:19px 15px;min-height:86px}.customer{font-weight:700;font-size:15px}.filename{color:#66758f;font-size:12px;margin-top:3px;overflow-wrap:anywhere}.type{display:inline-block;border:1px solid #69572d;background:#332a17;color:#ffbd58;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700}.count{text-align:center;color:#a8b5ce}.status{display:inline-block;border:1px solid #693047;background:#2b1723;color:#ff6783;border-radius:22px;padding:7px 12px;font-size:12px;font-weight:800;white-space:nowrap}.status.passed{color:var(--green);border-color:#17664f;background:#102a24}.status.warning{color:var(--amber);border-color:#70542b;background:#2b2316}
 .notes{display:flex;flex-direction:column;gap:5px}.note{display:inline-block;width:fit-content;max-width:100%;padding:4px 9px;border:1px solid #633047;border-radius:6px;color:#ff718b;background:#241722;font-size:12px;overflow-wrap:anywhere}.note.warn{color:#ffc15c;border-color:#66532e;background:#242116}.note.ok{color:#39dca4;border-color:#1d634e;background:#10241f}
 .expand{border:0;background:none;color:#c9d6ed;font:inherit;cursor:pointer;padding:0 5px 0 0}.details{padding:0 15px 18px 36px;color:#aebbd1}.details h4{margin:4px 0 8px;color:#dce7fa}.details ul{margin:0;padding-left:18px}.details li{margin:5px 0}.empty{padding:35px;text-align:center;color:#8190aa;border:1px solid var(--line);border-radius:12px}
+.qc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:4px 0 8px}.qc-card{background:#171d30;border:1px solid #293653;border-radius:15px;padding:16px 17px;min-width:0}.qc-card h4{margin:0 0 13px;color:#a5b4fc;font-size:11px;letter-spacing:1.1px;text-transform:uppercase}.qc-item{display:grid;grid-template-columns:15px minmax(0,1fr) auto;gap:7px;align-items:start;margin:11px 0}.qc-mark{font-size:16px;font-weight:800;line-height:1.25}.qc-mark.pass{color:var(--green)}.qc-mark.flag{color:var(--red)}.qc-mark.warning{color:var(--amber)}.qc-label{color:#aebbd1;overflow-wrap:anywhere}.qc-value{font-weight:700;text-align:right;overflow-wrap:anywhere}.qc-value.pass{color:var(--green)}.qc-value.flag{color:var(--red)}.qc-value.warning{color:var(--amber)}.qc-expected{grid-column:2/4;color:#8291ac;font-size:11px;margin-top:-5px}.details{padding:0 15px 18px 15px;color:#aebbd1}.details h4{margin:4px 0 8px;color:#dce7fa}.details ul{margin:0;padding-left:18px}.details li{margin:5px 0}
+@media(max-width:1100px){.qc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.qc-grid{grid-template-columns:1fr}}
 .setup{margin-top:34px;border:1px solid #155b70;border-radius:18px;padding:22px 25px;background:linear-gradient(120deg,#0d1724,#101321)}.setup h3{margin:0 0 12px;color:#20c8ed}.setup ol{margin:0;padding-left:22px;color:#9eacc5}.setup li{padding:4px 0}.foot{margin-top:22px;color:#65748e;font-size:11px;text-align:center}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1b2b40;border:1px solid #405574;padding:11px 16px;border-radius:10px;box-shadow:0 8px 30px #0008;z-index:5;display:none}
 @media(max-width:900px){.table-head{display:none}.result-row{grid-template-columns:1fr 1fr;gap:10px}.result-row .notes{grid-column:1/-1}.customer-cell{grid-column:1/-1}.stats{grid-template-columns:repeat(2,1fr)}.kicker{display:none}}
@@ -154,65 +156,65 @@ function vehicleLines(text){
 }
 function validate(text,fileName){
  const flags=[],warnings=[],passed=[];
- const type=classify(text,fileName);
- const customer=extractCustomer(text,fileName);
+ const type=classify(text,fileName),customer=extractCustomer(text,fileName);
  const quote=(text.match(/Quote\s*(?:number|#)\s*[:#]?\s*([A-Z0-9-]+)/i)||[])[1]||'';
  const target=localDatePlus7();
- const effectiveBlock=(text.match(/Effective\s+dates?\s*[:\n\r]+([^\n\r]+)/i)||[])[1]||'';
- const eff=parseDate(effectiveBlock)||parseDate((text.match(/Effective\s+date[^\d]{0,30}(\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4})/i)||[])[1]||'');
- if(eff){
-   if(sameDate(eff,target))passed.push(`Effective date matches ${dateText(target)} (processing date + 7 days).`);
-   else addResult(flags,'flag',`Effective date must be ${dateText(target)} (processing date + 7 days); found ${dateText(eff)}.`);
- } else addResult(flags,'flag',`Effective date not found; expected ${dateText(target)} (processing date + 7 days).`);
-
+ const addPass=m=>passed.push(m), addFlag=m=>addResult(flags,'flag',m), addWarn=m=>addResult(warnings,'warning',m);
+ const effectiveDates=[...text.matchAll(/(?:Auto|Home)?\s*effective\s*date\s*[:\-]?\s*(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2},?\s+\d{4})/ig)];
+ const allEffective=effectiveDates.map(m=>({label:/home/i.test(m[0].split(m[1])[0])?'Home':'Auto',date:parseDate(m[1])}));
+ if(!allEffective.length){const block=(text.match(/Effective\s+dates?\s*[:\n\r]+([^\n\r]+)/i)||[])[1];const d=parseDate(block);if(d)allEffective.push({label:type==='Home'?'Home':'Auto',date:d});}
+ const requiredLabels=type==='Auto + Home'?['Auto','Home']:[type==='Home'?'Home':'Auto'];
+ for(const label of requiredLabels){
+   const item=allEffective.find(x=>x.label===label&&x.date)||allEffective.find(x=>x.date);
+   if(item?.date){if(sameDate(item.date,target))addPass(`${label} effective date: ${dateText(item.date)} (today + 7 days).`);else addFlag(`${label} effective date must be ${dateText(target)} (processing date + 7 days); found ${dateText(item.date)}.`);}
+   else addFlag(`${label} effective date not found; expected ${dateText(target)} (processing date + 7 days).`);
+ }
  if(type==='Auto'||type==='Auto + Home'){
-   for(const c of REQUIRED_COVERAGES){
-     if(c.test(text))passed.push(`${c.label}: found.`);
-     else addResult(flags,'flag',`Required coverage missing: ${c.label}.`);
-   }
-   // Vehicle year and physical-damage coverage
-   const years=[...text.matchAll(/\b(20\d{2})\s+[A-Z][A-Z0-9-]{1,}/g)].map(m=>+m[1]).filter(y=>y>=1980&&y<=2100);
-   const newYears=years.filter(y=>y>2022);
-   if(newYears.length){
-     const hasFull=/full\s+coverage/i.test(text);
-     const hasComp=/comprehensive/i.test(text), hasCollision=/collision/i.test(text);
-     if(hasFull||(hasComp&&hasCollision))passed.push(`Vehicle year ${Math.max(...newYears)}: Full Coverage evidence found.`);
-     else addResult(flags,'flag',`Vehicle year ${Math.max(...newYears)} requires Full Coverage; not found.`);
-   } else if(years.length) passed.push(`Vehicle year(s) ${[...new Set(years)].join(', ')}: no post-2022 Full Coverage rule triggered.`);
-   else addResult(warnings,'warning','Could not identify a vehicle manufacturing year.');
-
-   for(const [label,aliases] of [
-     ['Comprehensive deductible',['comprehensive deductible','comprehensive']],
-     ['Collision deductible',['collision deductible','collision']]
-   ]){
-     let found='';
-     for(const alias of aliases){found=moneyMatch(text,alias);if(found)break;}
-     if(found){
-       const numeric=Number(found.replace(/[$,]/g,''));
-       if(numeric===1000)passed.push(`${label}: $1,000.`);
-       else addResult(flags,'flag',`${label} must be $1,000; found ${found}.`);
-     } else addResult(flags,'flag',`${label} not found; required value is $1,000.`);
-   }
+   for(const c of REQUIRED_COVERAGES){if(c.test(text))addPass(`${c.label}: found.`);else addFlag(`Required coverage missing: ${c.label}.`);}
+   // Split the vehicle schedule into individual vehicle blocks so physical-damage checks
+   // are tied to each 2023-or-newer vehicle rather than satisfied elsewhere in the PDF.
+   const vehicleHeading=/\b(19\d{2}|20\d{2})\s+([A-Z][A-Z0-9][^\n\r]{0,110})/gi;
+   const headings=[...text.matchAll(vehicleHeading)];
+   const vehicleBlocks=headings.map((m,i)=>({year:+m[1],name:tidy(m[0]),body:text.slice(m.index,headings[i+1]?.index??text.length)})).filter(v=>v.year>=1980&&v.year<=2100);
+   const newer=vehicleBlocks.filter(v=>v.year>=2023);
+   if(newer.length){
+     for(const v of newer){
+       const comp=/comprehensive/i.test(v.body),coll=/collision/i.test(v.body);
+       const compDed=moneyMatch(v.body,'comprehensive(?:\s+coverage)?\s*(?:deductible)?');
+       const collDed=moneyMatch(v.body,'collision(?:\s+coverage)?\s*(?:deductible)?');
+       if(comp&&compDed){const n=Number(compDed.replace(/[$,]/g,''));if(n===1000)addPass(`${v.year} ${v.name}: Comprehensive deductible $1,000 found.`);else addFlag(`${v.year} ${v.name}: Comprehensive deductible must be $1,000; found ${compDed}.`);}
+       else addFlag(`${v.year} ${v.name}: Comprehensive coverage/deductible value not found; required $1,000.`);
+       if(coll&&collDed){const n=Number(collDed.replace(/[$,]/g,''));if(n===1000)addPass(`${v.year} ${v.name}: Collision deductible $1,000 found.`);else addFlag(`${v.year} ${v.name}: Collision deductible must be $1,000; found ${collDed}.`);}
+       else addFlag(`${v.year} ${v.name}: Collision coverage/deductible value not found; required $1,000.`);
+     }
+   } else if(vehicleBlocks.length){addPass(`No 2023-or-newer vehicle found; Comprehensive/Collision deductible rule not triggered.`);}
+   else addWarn('Could not identify vehicle years; vehicle-specific Comprehensive and Collision checks need manual review.');
    const road=[...text.matchAll(/roadside\s+assistance/ig)];
    let roadsideIncluded=false;
-   for(const m of road){const nearby=text.slice(m.index,m.index+130);if(/included|yes|selected|covered|\$\s*[\d,.]+/i.test(nearby))roadsideIncluded=true;}
-   if(roadsideIncluded)addResult(flags,'flag','Roadside Assistance must not be included; it appears to be selected.');
-   else if(road.length)passed.push('Roadside Assistance: no included/selected status detected.');
-   else passed.push('Roadside Assistance: not listed.');
+   for(const m of road){const nearby=text.slice(m.index,m.index+150);if(/included|yes|selected|covered|\$\s*[\d,.]+/i.test(nearby))roadsideIncluded=true;}
+   if(roadsideIncluded)addFlag('Roadside Assistance must not be included; it appears selected.');
+   else addPass(road.length?'Roadside Assistance: not shown as included/selected.':'Roadside Assistance: not listed.');
  }
-
- // All seven discounts are global, regardless of quote type.
- const discountSection=sectionAfter(text,'Discounts\\s*\\/\\s*Preferences', '(?:Page\\s+\\d+\\s+of\\s+\\d+|Quote\\s*#|Prepared\\s+on)');
- if(!discountSection)addResult(flags,'flag','Discounts/Preferences section not found.');
+ if(type==='Home'||type==='Auto + Home'){
+   const homeRules=[
+     {label:'All perils deductible',pattern:/all\s+perils\s+deductible[\s\S]{0,90}?\$?\s*([\d,]+)/i,expected:2500,display:'$2,500'},
+     {label:'Split Wind and Hail',pattern:/split\s+wind\s+and\s+hail[\s\S]{0,90}?(\d+(?:\.\d+)?\s*%)/i,expected:'1%',display:'1%'},
+     {label:'Personal Liability',pattern:/personal\s+liability[\s\S]{0,90}?\$?\s*([\d,]+)/i,expected:500000,display:'$500,000'},
+     {label:'Guest Medical',pattern:/guest\s+medical[\s\S]{0,90}?\$?\s*([\d,]+)/i,expected:5000,display:'$5,000'}
+   ];
+   for(const r of homeRules){const m=text.match(r.pattern);if(!m){addFlag(`${r.label}: not found; required ${r.display}.`);continue;}const found=tidy(m[1]);const actual=r.label==='Split Wind and Hail'?found.replace(/\s/g,'').toUpperCase():Number(found.replace(/,/g,''));const expected=r.label==='Split Wind and Hail'?'1%':r.expected;if(actual===expected)addPass(`${r.label}: ${r.display}.`);else addFlag(`${r.label} must be ${r.display}; found ${found}.`);}
+ }
+ // These discounts are mandatory on every PDF, including Auto-only and Home-only files.
+ const discountSection=sectionAfter(text,'Discounts\\s*\\/\\s*Preferences','(?:Page\\s+\\d+\\s+of\\s+\\d+|Quote\\s*#|Prepared\\s+on)');
+ if(!discountSection)addFlag('Discounts/Preferences section not found.');
  for(const discount of REQUIRED_DISCOUNTS){
-   const re=new RegExp(discount==='Signal'?'Signal(?:\\s*®)?':discount.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i');
-   if(!re.test(discountSection))addResult(flags,'flag',`Required discount missing: ${discount}.`);
-   else if(/included/i.test(discountSection))passed.push(`${discount}: listed in Discounts/Preferences; Included status shown in section.`);
-   else addResult(flags,'flag',`${discount}: present but Included status not found.`);
+   const re=new RegExp(discount==='Signal'?'Signal(?:\\s*®)?':discount.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\$&'),'i');
+   const match=re.exec(discountSection);
+   if(!match)addFlag(`Required discount missing: ${discount}.`);
+   else {const nearby=discountSection.slice(match.index,match.index+150).split(/\n/)[0];if(/included/i.test(nearby)||/included/i.test(discountSection.slice(match.index,match.index+70)))addPass(`${discount}: listed with Included status.`);else addFlag(`${discount}: present but Included status not found.`);}
  }
-
  const vehicles=vehicleLines(text);
- const vehicleCount=Math.max(vehicles.length,(text.match(/\bVehicle\s+\d+\b/gi)||[]).length, (text.match(/\b\d{4}\s+[A-Z][A-Z0-9-]{2,}/g)||[]).length);
+ const vehicleCount=Math.max(vehicles.length,(text.match(/\bVehicle\s+\d+\b/gi)||[]).length,(text.match(/\b\d{4}\s+[A-Z][A-Z0-9-]{2,}/g)||[]).length);
  const status=flags.length?'flagged':warnings.length?'warnings':'passed';
  return {id:nextId++,customer,filename:fileName,type,vehicleCount,quote,status,flags,warnings,passed,allText:text};
 }
@@ -252,6 +254,16 @@ async function processFiles(files){
  fileInput.value='';
 }
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function renderQcCards(r){
+ const all=[...r.passed.map(message=>({message,severity:'pass'})),...r.flags.map(x=>({message:x.message,severity:'flag'})),...r.warnings.map(x=>({message:x.message,severity:'warning'}))];
+ const groups=[
+  {title:'DATE',match:m=>/effective date/i.test(m)},
+  {title:'VEHICLE COVERAGE',match:m=>/vehicle|comprehensive|collision|roadside|bodily injury|property damage|UM\/UIM|personal injury protection/i.test(m)},
+  {title:'AUTO DISCOUNTS',match:m=>/discount|Accident free|Autopay|Good payer|Home or Condo|Paperless|Signal|Welcome/i.test(m)},
+  {title:'HOME QC',match:m=>/perils deductible|wind and hail|personal liability|guest medical/i.test(m)}
+ ];
+ return '<div class="qc-grid">'+groups.map(g=>{const items=all.filter(x=>g.match(x.message));return `<section class="qc-card"><h4>${g.title}</h4>${items.length?items.map(x=>{const clean=x.message.replace(/^(?:Required coverage missing: |Required discount missing: )/,'');const value=x.severity==='pass'?(clean.match(/:\s*(.*?)(?:\.|$)/)?.[1]||'Included'):x.severity==='flag'?'Not met':'Review';return `<div class="qc-item"><span class="qc-mark ${x.severity}">${x.severity==='pass'?'✓':x.severity==='flag'?'✕':'⚠'}</span><span class="qc-label">${escapeHtml(clean.replace(/\.$/,''))}</span><span class="qc-value ${x.severity}">${escapeHtml(value)}</span><span class="qc-expected">${x.severity==='pass'?'Requirement satisfied':escapeHtml(x.message)}</span></div>`}).join(''):'<div class="qc-label">No checks in this category.</div>'}</section>`}).join('')+'</div>';
+}
 function render(){
  $('totalCount').textContent=records.length;
  $('passedCount').textContent=records.filter(r=>r.status==='passed').length;
@@ -276,7 +288,7 @@ function render(){
        <div><span class="status ${r.status==='passed'?'passed':r.status==='warnings'?'warning':''}">${label}</span></div>
        <div class="notes">${noteHtml}</div>
      </div>
-     <div class="details" id="detail-${r.id}" hidden><h4>Quality check details</h4><ul>${detail.join('')}</ul></div>
+     <div class="details" id="detail-${r.id}" hidden>${renderQcCards(r)}<h4>Detailed validation log</h4><ul>${detail.join('')}</ul></div>
    </article>`;
  }).join('');
 }
