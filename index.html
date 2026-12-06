@@ -103,10 +103,11 @@ const records=[]; let activeFilter='all'; let nextId=1;
 if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
 const REQUIRED_DISCOUNTS=['Accident free','Autopay','Good payer','Home or Condo','Paperless','Signal','Welcome'];
+// Exact liability limits are mandatory. A coverage name by itself is NOT a pass.
 const REQUIRED_COVERAGES=[
-  {label:'Bodily injury liability',test:t=>/bodily\s+injury(?:\s+liability)?/i.test(t)},
-  {label:'Property damage',test:t=>/property\s+damage/i.test(t)},
-  {label:'UM/UIM - bodily injury',test:t=>/(?:UM\s*\/?\s*UIM|uninsured.{0,35}underinsured).{0,100}bodily\s+injury|bodily\s+injury.{0,100}(?:UM\s*\/?\s*UIM)/i.test(t)}
+  {label:'Bodily injury liability', expected:'$50,000/$100,000', test:/bodily\s+injury\s+liability[\s\S]{0,55}?\$?\s*50,?000\s*\/\s*\$?\s*100,?000\b/i},
+  {label:'Property damage', expected:'$100,000', test:/property\s+damage[\s\S]{0,40}?\$?\s*100,?000\b(?!\s*\/)/i},
+  {label:'UM/UIM - bodily injury', expected:'$50,000/$100,000', test:/(?:UM\s*\/\s*UIM|UM\s+UIM|uninsured.{0,25}underinsured)[\s\-:]*bodily\s+injury[\s\S]{0,55}?\$?\s*50,?000\s*\/\s*\$?\s*100,?000\b/i}
 ];
 function tidy(s){return String(s??'').replace(/\s+/g,' ').trim()}
 function norm(s){return tidy(s).toLowerCase().replace(/[^a-z0-9]/g,'')}
@@ -188,8 +189,12 @@ function validate(text,fileName){
  const eff=autoDate.map(m=>parseDate(m[1])).find(Boolean)||parseDate((text.match(/Effective\s+dates?\s*[:\n\r]+([^\n\r]+)/i)||[])[1]||'');
  if(eff){if(sameDate(eff,target))addPass(`Auto effective date: ${dateText(eff)} (processing date + 7 days).`);else addFlag(`Auto effective date must be ${dateText(target)} (processing date + 7 days); found ${dateText(eff)}.`);}
  else addFlag(`Auto effective date not found; expected ${dateText(target)} (processing date + 7 days).`);
- // Required Auto liability coverages are checked on every PDF as specified.
- for(const c of REQUIRED_COVERAGES){if(c.test(text))addPass(`${c.label}: found.`);else addFlag(`Required coverage missing: ${c.label}.`);}
+ // Check both the coverage label AND its exact required limit on every PDF.
+ // A label with a different limit must be flagged, not passed.
+ for(const c of REQUIRED_COVERAGES){
+   if(c.test.test(text)) addPass(`${c.label}: ${c.expected} — PASS.`);
+   else addFlag(`${c.label}: required limit ${c.expected}; limit missing or different — ERROR.`);
+ }
  // Exact PIP medical option/limit is mandatory on every PDF.
  const pip=/personal\s+injury\s+protection\s+medical[\s\S]{0,220}?opt\.?\s*5\s*[:\-]?\s*\$?\s*50,?000\s*\(\s*medicaid\s*\)\s*\/\s*\$?\s*0/i;
  if(pip.test(text))addPass('Personal Injury Protection Medical: Opt. 5 $50,000 (Medicaid)/$0 found.');
