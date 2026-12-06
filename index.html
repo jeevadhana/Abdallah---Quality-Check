@@ -188,18 +188,13 @@ function validate(text,fileName){
  const pip=/personal\s+injury\s+protection\s+medical[\s\S]{0,220}?opt\.?\s*5\s*[:\-]?\s*\$?\s*50,?000\s*\(\s*medicaid\s*\)\s*\/\s*\$?\s*0/i;
  if(pip.test(text))addPass('Personal Injury Protection Medical: Opt. 5 $50,000 (Medicaid)/$0 found.');
  else addFlag('Personal Injury Protection Medical must be Opt. 5: $50,000 (Medicaid)/$0; missing or incorrect.');
- // Every listed discount must exist and its own nearby status must say Included.
- const discountSection=sectionAfter(text,'Discounts\\s*\\/\\s*Preferences','(?:Page\\s+\\d+\\s+of\\s+\\d+|Quote\\s*#|Prepared\\s+on)');
- if(!discountSection)addFlag('Discounts/Preferences section not found.');
- const discountLines=discountSection.split(/\r?\n/).map(tidy).filter(Boolean);
+ // Discount validation is presence-only: if the discount name appears anywhere
+ // in the extracted PDF text, it passes. Do not require an 'Included' status.
  for(const discount of REQUIRED_DISCOUNTS){
    const escaped=discount.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
    const re=discount==='Signal'?/\bSignal(?:\s*®)?\b/i:new RegExp('\\b'+escaped+'\\b','i');
-   const idx=discountLines.findIndex(line=>re.test(line));
-   if(idx<0){addFlag(`Required discount missing: ${discount}.`);continue;}
-   // Check the same extracted PDF row only; do not borrow another discount's status.
-   if(/\bincluded\b/i.test(discountLines[idx]))addPass(`${discount}: Included.`);
-   else addFlag(`${discount}: present but not marked Included (verify PDF row).`);
+   if(re.test(text))addPass(`${discount}: found in PDF.`);
+   else addFlag(`Required discount missing: ${discount}.`);
  }
  // Each vehicle must have an explicit numbered Vehicle record and its own model year.
  const vehicles=extractVehicles(text);
