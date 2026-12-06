@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Abdallah | Farmers Quality Check</title>
+<meta name="description" content="Local PDF quality-check dashboard for Farmers insurance quotes.">
+<style>
+:root{color-scheme:dark;--bg:#080b12;--panel:#111724;--panel2:#0d1320;--line:#273247;--muted:#8492ad;--text:#e8eefb;--blue:#168bff;--purple:#703cff;--green:#00d890;--red:#ff5475;--amber:#ffb547;--cyan:#20c8ed}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -30%,#18213b 0,#080b12 55%);color:var(--text);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+.wrap{width:min(1440px,calc(100% - 44px));margin:0 auto;padding:30px 0 54px}
+header{display:flex;align-items:center;gap:18px;padding:8px 0 26px;border-bottom:1px solid var(--line);margin-bottom:30px}
+.logo{width:62px;height:62px;display:grid;place-items:center;background:#f5f7fb;color:#13264b;font-weight:900;font-size:25px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.brand h1{margin:0;color:#19bdf1;font-size:24px;letter-spacing:2px}.brand p{margin:2px 0 0;color:#9aa8c2;font-size:12px;letter-spacing:1.5px}
+.kicker{margin-left:auto;color:#8d9ab4;font-size:12px;border:1px solid #2a3851;border-radius:20px;padding:7px 12px}
+.upload{border:1px dashed #53627d;border-radius:20px;background:linear-gradient(135deg,#121a2a,#101522);min-height:230px;display:grid;place-items:center;text-align:center;padding:28px;transition:.2s}
+.upload.drag{border-color:#20baff;background:#14233b}.upload h2{margin:0 0 5px;font-size:23px;letter-spacing:.4px}.upload p{margin:0 0 23px;color:#9aa8c2}
+.btn{border:1px solid #35425a;background:#171f30;color:#dbe7ff;border-radius:11px;padding:11px 16px;font:600 13px inherit;cursor:pointer;transition:.15s}
+.btn:hover{filter:brightness(1.15);transform:translateY(-1px)}.btn.primary{border:0;background:linear-gradient(110deg,#078ef5,#763bfa);padding:14px 25px;font-size:15px;box-shadow:0 8px 25px #1769ef38}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+input[type=file]{display:none}
+.section-label{color:#9ba9c2;margin:25px 0 13px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.stat{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:19px 22px;min-height:112px}.stat small{display:block;color:#697994;text-transform:uppercase;letter-spacing:1px;font-size:10px}.stat strong{display:block;font-size:32px;margin-top:7px;line-height:1.1}.stat.pass strong{color:var(--green)}.stat.flag strong{color:var(--red)}.stat.warn strong{color:var(--amber)}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:28px 0 15px}.filters,.actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.filter{border-radius:30px;padding:9px 17px}.filter.active{background:linear-gradient(110deg,#078ef5,#763bfa);border-color:transparent;color:white}
+.search{width:min(245px,100%);background:#111827;border:1px solid #344158;color:var(--text);border-radius:25px;padding:11px 14px;outline:none}.search:focus{border-color:#258fff}
+.table-head,.result-row{display:grid;grid-template-columns:minmax(180px,1.35fr) minmax(100px,.8fr) 90px minmax(115px,.8fr) minmax(280px,2fr);gap:14px;align-items:center}
+.table-head{padding:10px 15px;color:#687995;font-size:10px;letter-spacing:1px;text-transform:uppercase;border-bottom:1px solid #2c374a}
+.result{border-bottom:1px solid #293449}.result-row{padding:19px 15px;min-height:86px}.customer{font-weight:700;font-size:15px}.filename{color:#66758f;font-size:12px;margin-top:3px;overflow-wrap:anywhere}.type{display:inline-block;border:1px solid #69572d;background:#332a17;color:#ffbd58;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700}.count{text-align:center;color:#a8b5ce}.status{display:inline-block;border:1px solid #693047;background:#2b1723;color:#ff6783;border-radius:22px;padding:7px 12px;font-size:12px;font-weight:800;white-space:nowrap}.status.passed{color:var(--green);border-color:#17664f;background:#102a24}.status.warning{color:var(--amber);border-color:#70542b;background:#2b2316}
+.notes{display:flex;flex-direction:column;gap:5px}.note{display:inline-block;width:fit-content;max-width:100%;padding:4px 9px;border:1px solid #633047;border-radius:6px;color:#ff718b;background:#241722;font-size:12px;overflow-wrap:anywhere}.note.warn{color:#ffc15c;border-color:#66532e;background:#242116}.note.ok{color:#39dca4;border-color:#1d634e;background:#10241f}
+.expand{border:0;background:none;color:#c9d6ed;font:inherit;cursor:pointer;padding:0 5px 0 0}.details{padding:0 15px 18px 36px;color:#aebbd1}.details h4{margin:4px 0 8px;color:#dce7fa}.details ul{margin:0;padding-left:18px}.details li{margin:5px 0}.empty{padding:35px;text-align:center;color:#8190aa;border:1px solid var(--line);border-radius:12px}
+.setup{margin-top:34px;border:1px solid #155b70;border-radius:18px;padding:22px 25px;background:linear-gradient(120deg,#0d1724,#101321)}.setup h3{margin:0 0 12px;color:#20c8ed}.setup ol{margin:0;padding-left:22px;color:#9eacc5}.setup li{padding:4px 0}.foot{margin-top:22px;color:#65748e;font-size:11px;text-align:center}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1b2b40;border:1px solid #405574;padding:11px 16px;border-radius:10px;box-shadow:0 8px 30px #0008;z-index:5;display:none}
+@media(max-width:900px){.table-head{display:none}.result-row{grid-template-columns:1fr 1fr;gap:10px}.result-row .notes{grid-column:1/-1}.customer-cell{grid-column:1/-1}.stats{grid-template-columns:repeat(2,1fr)}.kicker{display:none}}
+@media(max-width:560px){.wrap{width:calc(100% - 24px);padding-top:15px}header{gap:12px}.logo{width:48px;height:48px}.brand h1{font-size:19px}.stats{gap:8px}.stat{padding:14px;min-height:95px}.stat strong{font-size:27px}.toolbar{align-items:stretch}.filters,.actions{width:100%}.actions .search{width:100%}.actions .btn{flex:1}.result-row{padding:15px 8px}.setup{padding:17px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="logo" aria-hidden="true">A</div>
+  <div class="brand"><h1>ABDALLAH</h1><p>FARMERS INSURANCE · QUALITY CHECK</p></div>
+  <div class="kicker">LOCAL PDF VALIDATION</div>
+</header>
+
+<section class="upload" id="dropZone">
+  <div>
+    <h2>Drop Quote PDFs Here</h2>
+    <p>Auto · Home · Bundles · Multiple PDFs</p>
+    <label class="btn primary" for="fileInput">Select PDF Files</label>
+    <input id="fileInput" type="file" accept="application/pdf,.pdf" multiple>
+    <div id="uploadHint" style="color:#71819d;font-size:12px;margin-top:13px">PDFs are processed locally in your browser.</div>
+  </div>
+</section>
+
+<div class="section-label">Finished.</div>
+<section class="stats" aria-label="Quality check summary">
+  <div class="stat"><small>Total</small><strong id="totalCount">0</strong></div>
+  <div class="stat pass"><small>✓ Passed</small><strong id="passedCount">0</strong></div>
+  <div class="stat flag"><small>✕ Flagged</small><strong id="flaggedCount">0</strong></div>
+  <div class="stat warn"><small>⚠ Warnings</small><strong id="warningCount">0</strong></div>
+</section>
+
+<div class="toolbar">
+  <div class="filters">
+    <button class="btn filter active" data-filter="all">All</button>
+    <button class="btn filter" data-filter="flagged">Flagged</button>
+    <button class="btn filter" data-filter="warnings">Warnings</button>
+    <button class="btn filter" data-filter="passed">Passed</button>
+  </div>
+  <div class="actions">
+    <input class="search" id="searchBox" type="search" placeholder="🔎 Search customer name">
+    <button class="btn" id="exportAll">↓ Export All</button>
+    <button class="btn" id="exportFlagged">↓ Export Flagged</button>
+    <button class="btn" id="clearAll">Clear All</button>
+  </div>
+</div>
+
+<div class="table-head"><div>Customer</div><div>Type</div><div>Vehicles</div><div>Status</div><div>Flags / Notes</div></div>
+<section id="results"><div class="empty">Upload one or more Farmers quote PDFs to begin.</div></section>
+
+<section class="setup">
+  <h3>📦 Abdallah Quality Check · How it works</h3>
+  <ol>
+    <li>Select or drag multiple Farmers quote PDFs into the upload area.</li>
+    <li>The browser extracts PDF text and checks the configured requirements.</li>
+    <li>Expand any customer row to review every validation result.</li>
+    <li>Use Export All or Export Flagged to download a CSV report.</li>
+  </ol>
+</section>
+<div class="foot">Abdallah Quality Check · PDF files are read in this browser and are not sent to a server.</div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const fileInput=$('fileInput'), dropZone=$('dropZone'), resultsEl=$('results');
+const records=[]; let activeFilter='all'; let nextId=1;
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+const REQUIRED_DISCOUNTS=['Accident free','Autopay','Good payer','Home or Condo','Paperless','Signal','Welcome'];
+const REQUIRED_COVERAGES=[
+  {label:'Bodily injury liability',test:t=>/bodily\s+injury(?:\s+liability)?/i.test(t)},
+  {label:'Property damage',test:t=>/property\s+damage/i.test(t)},
+  {label:'UM/UIM - bodily injury',test:t=>/(?:UM\s*\/?\s*UIM|uninsured.{0,20}underinsured).{0,70}bodily\s+injury|bodily\s+injury.{0,70}(?:UM\s*\/?\s*UIM)/i.test(t)},
+  {label:'Personal Injury Protection Medical',test:t=>/personal\s+injury.{0,50}protection\s+medical|personal\s+injury\s+protection\s+medical|PIP\s+medical/i.test(t)}
+];
+function tidy(s){return String(s??'').replace(/\s+/g,' ').trim()}
+function norm(s){return tidy(s).toLowerCase().replace(/[^a-z0-9]/g,'')}
+function moneyMatch(text,label){
+ const escaped=label.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ const re=new RegExp(escaped+'[\\s\\S]{0,100}?(\\$?\\s*[\\d,]+(?:\\.\\d{1,2})?)','i');
+ const m=text.match(re); return m?m[1].replace(/\s/g,''):'';
+}
+function localDatePlus7(){
+ const d=new Date(); d.setHours(12,0,0,0); d.setDate(d.getDate()+7);
+ return {year:d.getFullYear(),month:d.getMonth()+1,day:d.getDate(),iso:[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+}
+function parseDate(s){
+ if(!s)return null;
+ let m=s.match(/\b(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})\b/);
+ if(m){let y=+m[3];if(y<100)y+=2000;return {year:y,month:+m[1],day:+m[2]};}
+ m=s.match(/\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(\d{1,2}),?\s+(\d{4})\b/i);
+ if(m){const months=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];return {year:+m[3],month:months.indexOf(m[1].slice(0,3).toLowerCase())+1,day:+m[2]};}
+ return null;
+}
+function dateText(d){return d?`${String(d.month).padStart(2,'0')}/${String(d.day).padStart(2,'0')}/${d.year}`:'not found'}
+function sameDate(a,b){return !!a&&!!b&&a.year===b.year&&a.month===b.month&&a.day===b.day}
+function addResult(list,severity,message){list.push({severity,message})}
+function sectionAfter(text,heading,nextHeadings){
+ const i=text.search(new RegExp(heading,'i')); if(i<0)return '';
+ let part=text.slice(i);
+ if(nextHeadings){const re=new RegExp(nextHeadings,'i');const m=re.exec(part.slice(heading.length));if(m)part=part.slice(0,heading.length+m.index);}
+ return part;
+}
+function extractCustomer(text,fileName){
+ const m=text.match(/Prepared\s+for\s+([^\n\r]+)/i);
+ if(m)return tidy(m[1]).replace(/\s+(?:Quote number|Effective dates).*$/i,'');
+ const fallback=text.match(/Named\s+insured\s*[:\-]?\s*([^\n\r]+)/i);
+ if(fallback)return tidy(fallback[1]);
+ return fileName.replace(/\.pdf$/i,'').replace(/[_-]+/g,' ').replace(/\b(bundle|auto|home|renters)\b/ig,'').trim()||'Unknown customer';
+}
+function classify(text,fileName){
+ const t=(text+' '+fileName).toLowerCase();
+ const auto=/auto|vehicle|bodily injury|collision deductible/.test(t);
+ const home=/home|homeowners|dwelling|property coverage/.test(t);
+ return auto&&home?'Auto + Home':auto?'Auto':home?'Home':'Unknown';
+}
+function vehicleLines(text){
+ const matches=[...text.matchAll(/\b(19\d{2}|20\d{2})\s+[A-Z0-9][^\n\r]{0,100}/gi)];
+ return [...new Set(matches.map(m=>tidy(m[0]).slice(0,110)))].filter(x=>/vehicle|vin|[A-Z]{2,}/i.test(x));
+}
+function validate(text,fileName){
+ const flags=[],warnings=[],passed=[];
+ const type=classify(text,fileName);
+ const customer=extractCustomer(text,fileName);
+ const quote=(text.match(/Quote\s*(?:number|#)\s*[:#]?\s*([A-Z0-9-]+)/i)||[])[1]||'';
+ const target=localDatePlus7();
+ const effectiveBlock=(text.match(/Effective\s+dates?\s*[:\n\r]+([^\n\r]+)/i)||[])[1]||'';
+ const eff=parseDate(effectiveBlock)||parseDate((text.match(/Effective\s+date[^\d]{0,30}(\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4})/i)||[])[1]||'');
+ if(eff){
+   if(sameDate(eff,target))passed.push(`Effective date matches ${dateText(target)} (processing date + 7 days).`);
+   else addResult(flags,'flag',`Effective date must be ${dateText(target)} (processing date + 7 days); found ${dateText(eff)}.`);
+ } else addResult(flags,'flag',`Effective date not found; expected ${dateText(target)} (processing date + 7 days).`);
+
+ if(type==='Auto'||type==='Auto + Home'){
+   for(const c of REQUIRED_COVERAGES){
+     if(c.test(text))passed.push(`${c.label}: found.`);
+     else addResult(flags,'flag',`Required coverage missing: ${c.label}.`);
+   }
+   // Vehicle year and physical-damage coverage
+   const years=[...text.matchAll(/\b(20\d{2})\s+[A-Z][A-Z0-9-]{1,}/g)].map(m=>+m[1]).filter(y=>y>=1980&&y<=2100);
+   const newYears=years.filter(y=>y>2022);
+   if(newYears.length){
+     const hasFull=/full\s+coverage/i.test(text);
+     const hasComp=/comprehensive/i.test(text), hasCollision=/collision/i.test(text);
+     if(hasFull||(hasComp&&hasCollision))passed.push(`Vehicle year ${Math.max(...newYears)}: Full Coverage evidence found.`);
+     else addResult(flags,'flag',`Vehicle year ${Math.max(...newYears)} requires Full Coverage; not found.`);
+   } else if(years.length) passed.push(`Vehicle year(s) ${[...new Set(years)].join(', ')}: no post-2022 Full Coverage rule triggered.`);
+   else addResult(warnings,'warning','Could not identify a vehicle manufacturing year.');
+
+   for(const [label,aliases] of [
+     ['Comprehensive deductible',['comprehensive deductible','comprehensive']],
+     ['Collision deductible',['collision deductible','collision']]
+   ]){
+     let found='';
+     for(const alias of aliases){found=moneyMatch(text,alias);if(found)break;}
+     if(found){
+       const numeric=Number(found.replace(/[$,]/g,''));
+       if(numeric===1000)passed.push(`${label}: $1,000.`);
+       else addResult(flags,'flag',`${label} must be $1,000; found ${found}.`);
+     } else addResult(flags,'flag',`${label} not found; required value is $1,000.`);
+   }
+   const road=[...text.matchAll(/roadside\s+assistance/ig)];
+   let roadsideIncluded=false;
+   for(const m of road){const nearby=text.slice(m.index,m.index+130);if(/included|yes|selected|covered|\$\s*[\d,.]+/i.test(nearby))roadsideIncluded=true;}
+   if(roadsideIncluded)addResult(flags,'flag','Roadside Assistance must not be included; it appears to be selected.');
+   else if(road.length)passed.push('Roadside Assistance: no included/selected status detected.');
+   else passed.push('Roadside Assistance: not listed.');
+ }
+
+ // All seven discounts are global, regardless of quote type.
+ const discountSection=sectionAfter(text,'Discounts\\s*\\/\\s*Preferences', '(?:Page\\s+\\d+\\s+of\\s+\\d+|Quote\\s*#|Prepared\\s+on)');
+ if(!discountSection)addResult(flags,'flag','Discounts/Preferences section not found.');
+ for(const discount of REQUIRED_DISCOUNTS){
+   const re=new RegExp(discount==='Signal'?'Signal(?:\\s*®)?':discount.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i');
+   if(!re.test(discountSection))addResult(flags,'flag',`Required discount missing: ${discount}.`);
+   else if(/included/i.test(discountSection))passed.push(`${discount}: listed in Discounts/Preferences; Included status shown in section.`);
+   else addResult(flags,'flag',`${discount}: present but Included status not found.`);
+ }
+
+ const vehicles=vehicleLines(text);
+ const vehicleCount=Math.max(vehicles.length,(text.match(/\bVehicle\s+\d+\b/gi)||[]).length, (text.match(/\b\d{4}\s+[A-Z][A-Z0-9-]{2,}/g)||[]).length);
+ const status=flags.length?'flagged':warnings.length?'warnings':'passed';
+ return {id:nextId++,customer,filename:fileName,type,vehicleCount,quote,status,flags,warnings,passed,allText:text};
+}
+async function readPdf(file){
+ if(!window.pdfjsLib)throw new Error('PDF.js did not load. Check your internet connection and reload this page.');
+ const data=new Uint8Array(await file.arrayBuffer());
+ const pdf=await pdfjsLib.getDocument({data}).promise;
+ let text='';
+ for(let p=1;p<=pdf.numPages;p++){
+   const page=await pdf.getPage(p),content=await page.getTextContent();
+   let lastY=null,line='';
+   for(const item of content.items){
+     const y=item.transform?.[5];
+     if(lastY!==null&&Math.abs(y-lastY)>3){text+=line+'\n';line='';}
+     line+=(item.str||'')+' ';lastY=y;
+   }
+   text+=line+'\n';
+ }
+ return text;
+}
+async function processFiles(files){
+ const pdfs=[...files].filter(f=>f.type==='application/pdf'||f.name.toLowerCase().endsWith('.pdf'));
+ if(!pdfs.length){toast('Please select PDF files.');return;}
+ $('uploadHint').textContent=`Processing ${pdfs.length} PDF file(s)…`;
+ for(const file of pdfs){
+   try{
+     const text=await readPdf(file);
+     const record=validate(text,file.name);
+     records.unshift(record);
+   }catch(e){
+     records.unshift({id:nextId++,customer:file.name.replace(/\.pdf$/i,''),filename:file.name,type:'Unknown',vehicleCount:0,quote:'',status:'flagged',flags:[{severity:'flag',message:`Could not read PDF: ${e.message}`}],warnings:[],passed:[]});
+   }
+   render();
+ }
+ $('uploadHint').textContent=`Finished processing ${pdfs.length} PDF file(s).`;
+ toast(`Processed ${pdfs.length} PDF file(s).`);
+ fileInput.value='';
+}
+function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function render(){
+ $('totalCount').textContent=records.length;
+ $('passedCount').textContent=records.filter(r=>r.status==='passed').length;
+ $('flaggedCount').textContent=records.filter(r=>r.status==='flagged').length;
+ $('warningCount').textContent=records.filter(r=>r.warnings?.length).length;
+ const q=$('searchBox').value.trim().toLowerCase();
+ const filtered=records.filter(r=>{
+   const matchesFilter=activeFilter==='all'||(activeFilter==='flagged'&&r.status==='flagged')||(activeFilter==='warnings'&&r.warnings?.length)||(activeFilter==='passed'&&r.status==='passed');
+   return matchesFilter&&(!q||(r.customer+' '+r.filename+' '+r.quote).toLowerCase().includes(q));
+ });
+ if(!filtered.length){resultsEl.innerHTML='<div class="empty">No matching quote records.</div>';return;}
+ resultsEl.innerHTML=filtered.map(r=>{
+   const notes=[...r.flags.map(x=>({...x,severity:'flag'})),...r.warnings.map(x=>({...x,severity:'warning'}))];
+   const noteHtml=notes.length?notes.map(n=>`<span class="note ${n.severity==='warning'?'warn':''}">${n.severity==='warning'?'⚠':'⚑'} ${escapeHtml(n.message)}</span>`).join(''):'<span class="note ok">✓ All configured checks passed</span>';
+   const label=r.status==='flagged'?'✕ FLAGGED':r.status==='warnings'?'⚠ WARNINGS':'✓ PASSED';
+   const detail=[...r.flags.map(x=>`<li><b>FLAG:</b> ${escapeHtml(x.message)}</li>`),...r.warnings.map(x=>`<li><b>WARNING:</b> ${escapeHtml(x.message)}</li>`),...r.passed.map(x=>`<li><b>PASS:</b> ${escapeHtml(x)}</li>`)];
+   return `<article class="result">
+     <div class="result-row">
+       <div class="customer-cell"><div class="customer"><button class="expand" aria-label="Expand details" data-expand="${r.id}">▸</button>${escapeHtml(r.customer)}</div><div class="filename">${escapeHtml(r.filename)}${r.quote?' · Quote #'+escapeHtml(r.quote):''}</div></div>
+       <div><span class="type">${escapeHtml(r.type)}</span></div>
+       <div class="count">${r.vehicleCount||'–'}</div>
+       <div><span class="status ${r.status==='passed'?'passed':r.status==='warnings'?'warning':''}">${label}</span></div>
+       <div class="notes">${noteHtml}</div>
+     </div>
+     <div class="details" id="detail-${r.id}" hidden><h4>Quality check details</h4><ul>${detail.join('')}</ul></div>
+   </article>`;
+ }).join('');
+}
+function toast(message){const el=$('toast');el.textContent=message;el.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.style.display='none',2800);}
+function csvCell(value){return '"'+String(value??'').replace(/"/g,'""')+'"';}
+function exportCsv(items){
+ if(!items.length){toast('There are no records to export.');return;}
+ const rows=[['Customer','Filename','Quote Number','Type','Vehicles','Status','Flags','Warnings','Passed Checks']];
+ for(const r of items)rows.push([r.customer,r.filename,r.quote,r.type,r.vehicleCount,r.status,r.flags.map(x=>x.message).join(' | '),r.warnings.map(x=>x.message).join(' | '),r.passed.join(' | ')]);
+ const csv='\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n');
+ const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='abdallah-quality-check-'+new Date().toISOString().slice(0,10)+'.csv';a.click();URL.revokeObjectURL(url);
+}
+fileInput.addEventListener('change',e=>processFiles(e.target.files));
+dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.classList.add('drag')});
+dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('drag'));
+dropZone.addEventListener('drop',e=>{e.preventDefault();dropZone.classList.remove('drag');processFiles(e.dataTransfer.files)});
+document.querySelectorAll('[data-filter]').forEach(btn=>btn.addEventListener('click',()=>{activeFilter=btn.dataset.filter;document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b===btn));render()}));
+$('searchBox').addEventListener('input',render);
+resultsEl.addEventListener('click',e=>{const b=e.target.closest('[data-expand]');if(!b)return;const d=$('detail-'+b.dataset.expand);d.hidden=!d.hidden;b.textContent=d.hidden?'▸':'▾';});
+$('exportAll').addEventListener('click',()=>exportCsv(records));
+$('exportFlagged').addEventListener('click',()=>exportCsv(records.filter(r=>r.status==='flagged')));
+$('clearAll').addEventListener('click',()=>{if(!records.length)return;if(confirm('Clear all processed quote records?')){records.length=0;render();toast('All records cleared.');}});
+render();
+})();
+</script>
+</body>
+</html>
