@@ -149,10 +149,28 @@ function classify(text,fileName){
  const home=/home|homeowners|dwelling|property coverage/.test(t);
  return auto&&home?'Auto + Home':auto?'Auto':home?'Home':'Unknown';
 }
-function vehicleLines(text){
- const matches=[...text.matchAll(/\b(19\d{2}|20\d{2})\s+[A-Z0-9][^\n\r]{0,100}/gi)];
- return [...new Set(matches.map(m=>tidy(m[0]).slice(0,110)))].filter(x=>/vehicle|vin|[A-Z]{2,}/i.test(x));
+function extractVehicles(text){
+ // Only explicit numbered Vehicle labels count. Do not treat arbitrary years
+ // in policy dates or other text as separate vehicles.
+ const marker=/\bvehicle\s*(?:#|no\.?\s*)?(\d+)\b/gi;
+ const hits=[...text.matchAll(marker)], vehicles=[];
+ for(let i=0;i<hits.length;i++){
+   const hit=hits[i], number=Number(hit[1]);
+   if(!Number.isInteger(number)||number<1||number>30)continue;
+   const start=hit.index, next=hits.slice(i+1).find(h=>Number(h[1])!==number);
+   const end=Math.min(next?.index??text.length,start+2200);
+   const body=text.slice(start,end);
+   const yearMatch=body.match(/\b(19\d{2}|20\d{2})\b/);
+   if(!yearMatch)continue;
+   const year=Number(yearMatch[1]);
+   if(year<1980||year>2100)continue;
+   const existing=vehicles.find(v=>v.number===number);
+   if(existing)existing.body+='\n'+body;
+   else vehicles.push({number,year,body});
+ }
+ return vehicles.sort((a,b)=>a.number-b.number);
 }
+
 function validate(text,fileName){
  const flags=[],warnings=[],passed=[];
  const type=classify(text,fileName),customer=extractCustomer(text,fileName);
@@ -173,23 +191,22 @@ function validate(text,fileName){
  // Every listed discount must exist and its own nearby status must say Included.
  const discountSection=sectionAfter(text,'Discounts\\s*\\/\\s*Preferences','(?:Page\\s+\\d+\\s+of\\s+\\d+|Quote\\s*#|Prepared\\s+on)');
  if(!discountSection)addFlag('Discounts/Preferences section not found.');
+ const discountLines=discountSection.split(/\r?\n/).map(tidy).filter(Boolean);
  for(const discount of REQUIRED_DISCOUNTS){
-   const re=new RegExp(discount==='Signal'?'Signal(?:\\s*®)?':discount.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\$&'),'i');
-   const match=re.exec(discountSection);
-   if(!match){addFlag(`Required discount missing: ${discount}.`);continue;}
-   const nearby=discountSection.slice(match.index,match.index+180).split(/\n/)[0];
-   if(/included/i.test(nearby)||/included/i.test(discountSection.slice(match.index,match.index+90)))addPass(`${discount}: Included.`);
-   else addFlag(`${discount}: present but not marked Included.`);
+   const escaped=discount.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+   const re=discount==='Signal'?/\bSignal(?:\s*®)?\b/i:new RegExp('\\b'+escaped+'\\b','i');
+   const idx=discountLines.findIndex(line=>re.test(line));
+   if(idx<0){addFlag(`Required discount missing: ${discount}.`);continue;}
+   // Check the same extracted PDF row only; do not borrow another discount's status.
+   if(/\bincluded\b/i.test(discountLines[idx]))addPass(`${discount}: Included.`);
+   else addFlag(`${discount}: present but not marked Included (verify PDF row).`);
  }
- // Build vehicle-specific text blocks. Each vehicle is checked independently.
- const vehicleHeading=/\b((?:19|20)\d{2})\s+([A-Z][A-Z0-9][^\n\r]{0,110})/gi;
- const headings=[...text.matchAll(vehicleHeading)];
- const vehicles=headings.map((m,i)=>({year:+m[1],name:tidy(m[0]),body:text.slice(m.index,headings[i+1]?.index??text.length)})).filter(v=>v.year>=1980&&v.year<=2100);
+ // Each vehicle must have an explicit numbered Vehicle record and its own model year.
+ const vehicles=extractVehicles(text);
  const moneyNear=(block,label)=>{const re=new RegExp(label+'(?:\\s+coverage)?\\s*(?:deductible)?[\\s\\S]{0,100}?(?:\\$\\s*)?([\\d,]+(?:\\.\\d{1,2})?)','i');const m=block.match(re);return m?Number(m[1].replace(/,/g,'')):null;};
- if(!vehicles.length)addWarn('Could not identify vehicle years; verify Comprehensive and Collision for each vehicle manually.');
- vehicles.forEach((v,i)=>{
-   const n=i+1;
-   // Presence is always checked. Pre-2023 vehicles must have neither coverage; 2023+ must have each at $1,000.
+ if(!vehicles.length)addWarn('Could not reliably identify numbered vehicle records. Comprehensive and Collision were not auto-judged; verify each vehicle manually.');
+ vehicles.forEach(v=>{
+   const n=v.number;
    const compPresent=/comprehensive/i.test(v.body),collPresent=/collision/i.test(v.body);
    const comp=moneyNear(v.body,'comprehensive'),coll=moneyNear(v.body,'collision');
    if(v.year>=2023){
