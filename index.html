@@ -212,12 +212,19 @@ function validate(text,fileName){
  const pip=/personal\s+injury\s+protection\s+medical[\s\S]{0,220}?opt\.?\s*5\s*[:\-]?\s*\$?\s*50,?000\s*\(\s*medicaid\s*\)\s*\/\s*\$?\s*0/i;
  if(pip.test(text))addPass('Personal Injury Protection Medical: Opt. 5 $50,000 (Medicaid)/$0 found.');
  else addFlag('Personal Injury Protection Medical must be Opt. 5: $50,000 (Medicaid)/$0; missing or incorrect.');
- // Discount validation is presence-only: if the discount name appears anywhere
- // in the extracted PDF text, it passes. Do not require an 'Included' status.
+ // Discount validation is presence-only. PDF text extraction can split a
+ // discount across lines (for example, 'Home or\nCondo,') so normalize all
+ // whitespace before checking the comma-separated discount names.
+ const discountText=String(text||'').replace(/[\u00a0\u2007\u202f]/g,' ').replace(/\s+/g,' ');
  for(const discount of REQUIRED_DISCOUNTS){
-   const escaped=discount.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-   const re=discount==='Signal'?/\bSignal(?:\s*®)?\b/i:new RegExp('\\b'+escaped+'\\b','i');
-   if(re.test(text))addPass(`${discount}: found in PDF.`);
+   let found=false;
+   if(discount==='Home or Condo') found=/\bHome\s+or\s+Condo\b/i.test(discountText);
+   else if(discount==='Signal') found=/\bSignal(?:\s*®)?(?:\s+by\s+Farmers)?\b/i.test(discountText);
+   else {
+     const escaped=discount.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+     found=new RegExp('\\b'+escaped+'\\b','i').test(discountText);
+   }
+   if(found)addPass(`${discount}: found in PDF.`);
    else addFlag(`Required discount missing: ${discount}.`);
  }
  // Read actual year/make/model headings from the Farmers Auto Vehicles section.
