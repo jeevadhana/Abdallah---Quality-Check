@@ -102,7 +102,7 @@ const fileInput=$('fileInput'), dropZone=$('dropZone'), resultsEl=$('results');
 const records=[]; let activeFilter='all'; let nextId=1;
 if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-const REQUIRED_DISCOUNTS=['Accident free','Autopay','Good payer','Home or Condo','Paperless','Signal','Welcome'];
+const REQUIRED_DISCOUNTS=['Autopay','Good payer','Home (inc Condo)','Paperless','Signal','Welcome'];
 // Exact liability limits are mandatory. A coverage name by itself is NOT a pass.
 const REQUIRED_COVERAGES=[
   {
@@ -229,16 +229,22 @@ function validate(text,fileName){
  // whitespace before checking the comma-separated discount names.
  const discountText=String(text||'').replace(/[\u00a0\u2007\u202f]/g,' ').replace(/\s+/g,' ');
  for(const discount of REQUIRED_DISCOUNTS){
-   let found=false;
-   if(discount==='Home or Condo') found=/\bHome\s+or\s+Condo\b/i.test(discountText);
-   else if(discount==='Signal') found=/\bSignal(?:\s*®)?(?:\s+by\s+Farmers)?\b/i.test(discountText);
-   else {
-     const escaped=discount.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-     found=new RegExp('\\b'+escaped+'\\b','i').test(discountText);
-   }
-   if(found)addPass(`${discount}: found in PDF.`);
-   else addFlag(`Required discount missing: ${discount}.`);
- }
+  let found=false;
+
+  if(discount==='Home (inc Condo)') {
+    found=/\bHome\s*\(\s*inc\s+Condo\s*\)/i.test(discountText);
+  }
+  else if(discount==='Signal') {
+    found=/\bSignal(?:\s*®)?(?:\s+by\s+Farmers)?\b/i.test(discountText);
+  }
+  else {
+    const escaped=discount.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    found=new RegExp('\\b'+escaped+'\\b','i').test(discountText);
+  }
+
+  if(found)addPass(`${discount}: found in PDF.`);
+  else addFlag(`Required discount missing: ${discount}.`);
+}
  // Read actual year/make/model headings from the Farmers Auto Vehicles section.
  const vehicles=extractVehicles(text);
  const moneyNear=(block,label)=>{const re=new RegExp(label+'(?:\\s+coverage)?\\s*(?:deductible)?[\\s\\S]{0,100}?(?:\\$\\s*)?([\\d,]+(?:\\.\\d{1,2})?)','i');const m=block.match(re);return m?Number(m[1].replace(/,/g,'')):null;};
@@ -337,7 +343,7 @@ function renderQcCards(r){
   {title:'DATE',match:m=>/effective date/i.test(m)},
   {title:'REQUIRED COVERAGES & PIP',match:m=>/bodily injury|property damage|UM\/UIM|Personal Injury Protection/i.test(m)},
   {title:'VEHICLE DEDUCTIBLES',match:m=>/vehicle|comprehensive|collision|roadside/i.test(m)},
-  {title:'MANDATORY DISCOUNTS',match:m=>/discount|Accident free|Autopay|Good payer|Home or Condo|Paperless|Signal|Welcome/i.test(m)}
+  {title:'MANDATORY DISCOUNTS',match:m=>/discount|Autopay|Good payer|Home (inc Condo)|Paperless|Signal|Welcome/i.test(m)}
  ];
  return '<div class="qc-grid">'+groups.map(g=>{const items=all.filter(x=>g.match(x.message));return `<section class="qc-card"><h4>${g.title}</h4>${items.length?items.map(x=>{const summary=summarizeCheck(x.message,x.severity);const value=x.severity==='pass'?'PASS':x.severity==='warning'?'REVIEW':'ERROR';return `<div class="qc-item"><span class="qc-mark ${x.severity}">${x.severity==='pass'?'✓':'✕'}</span><span class="qc-label">${escapeHtml(summary.label)}</span><span class="qc-value ${x.severity}">${value}</span>${summary.reason?`<span class="qc-expected">${escapeHtml(summary.reason)}</span>`:''}</div>`}).join(''):'<div class="qc-label">No checks in this category.</div>'}</section>`}).join('')+'</div>';
 }
