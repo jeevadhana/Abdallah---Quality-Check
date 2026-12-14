@@ -105,9 +105,21 @@ if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloud
 const REQUIRED_DISCOUNTS=['Accident free','Autopay','Good payer','Home or Condo','Paperless','Signal','Welcome'];
 // Exact liability limits are mandatory. A coverage name by itself is NOT a pass.
 const REQUIRED_COVERAGES=[
-  {label:'Bodily injury liability', expected:'$50,000/$100,000', test:/bodily\s+injury\s+liability[\s\S]{0,55}?\$?\s*50,?000\s*\/\s*\$?\s*100,?000\b/i},
-  {label:'Property damage', expected:'$100,000', test:/property\s+damage[\s\S]{0,40}?\$?\s*100,?000\b(?!\s*\/)/i},
-  {label:'UM/UIM - bodily injury', expected:'$50,000/$100,000', test:/(?:UM\s*\/\s*UIM|UM\s+UIM|uninsured.{0,25}underinsured)[\s\-:]*bodily\s+injury[\s\S]{0,55}?\$?\s*50,?000\s*\/\s*\$?\s*100,?000\b/i}
+  {
+    label:'Bodily injury liability',
+    expected:'$250,000/$500,000',
+    test:/bodily\s+injury\s+liability[\s\S]{0,55}?\$?\s*250,?000\s*\/\s*\$?\s*500,?000\b/i
+  },
+  {
+    label:'Property damage',
+    expected:'$100,000',
+    test:/property\s+damage[\s\S]{0,40}?\$?\s*100,?000\b(?!\s*\/)/i
+  },
+  {
+    label:'UM/UIM - bodily injury',
+    expected:'$250,000/$500,000',
+    test:/(?:UM\s*\/\s*UIM|UM\s+UIM|uninsured.{0,25}underinsured)[\s\-:]*bodily\s+injury[\s\S]{0,55}?\$?\s*250,?000\s*\/\s*\$?\s*500,?000\b/i
+  }
 ];
 function tidy(s){return String(s??'').replace(/\s+/g,' ').trim()}
 function norm(s){return tidy(s).toLowerCase().replace(/[^a-z0-9]/g,'')}
